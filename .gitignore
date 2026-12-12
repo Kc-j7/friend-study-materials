@@ -3,5 +3,5 @@ __pycache__/
 .DS_Store
 bin/
 build/cache/
-out/
+/out/
 *.log
