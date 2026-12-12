@@ -40,17 +40,27 @@ def find_chrome():
 
 
 def ensure_raster():
-    bin_path = os.path.join(HERE, "bin", "pdfraster")
-    if os.path.exists(bin_path):
-        return bin_path
     src = os.path.join(HERE, "pdfraster.swift")
+    for cand in (os.path.join(HERE, "bin", "pdfraster"),
+                 os.path.join(tempfile.gettempdir(), "pdfraster-%s" % (abs(hash(src)) % 10**8))):
+        if os.path.exists(cand):
+            return cand
     if not os.path.exists(src):
         raise SystemExit("缺少 pdfraster.swift，无法编译光栅化工具")
-    os.makedirs(os.path.join(HERE, "bin"), exist_ok=True)
     cache = os.path.join(tempfile.gettempdir(), "swift-cache")
     os.makedirs(cache, exist_ok=True)
-    subprocess.run(["/usr/bin/swiftc", "-O", "-module-cache-path", cache, src, "-o", bin_path], check=True)
-    return bin_path
+    last = None
+    for cand in (os.path.join(HERE, "bin", "pdfraster"),
+                 os.path.join(tempfile.gettempdir(), "pdfraster-%s" % (abs(hash(src)) % 10**8))):
+        try:
+            os.makedirs(os.path.dirname(cand), exist_ok=True)
+            subprocess.run(["/usr/bin/swiftc", "-O", "-module-cache-path", cache, src, "-o", cand],
+                           check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if os.path.exists(cand):
+                return cand
+        except (OSError, subprocess.CalledProcessError) as e:
+            last = e
+    raise SystemExit("无法编译 pdfraster：%s" % last)
 
 
 CSS = """
