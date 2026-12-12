@@ -117,7 +117,8 @@
 - 页面：`<w:pgSz w:w="11906" w:h="16838"/>`、`<w:pgMar w:top="1320" .../>`；分页用 `<w:br w:type="page"/>` 或章标题段落加 `w:pageBreakBefore`。
 - 表格必须写 `w:tblLayout w:type="fixed"` 并给每列 `w:tcW`，否则不同渲染器列宽会飘。
 - 字号单位是**半磅**（`w:sz` 19 = 9.5pt）。
-- macOS Quick Look 会把页脚内容排到正文末尾（它不认 `footerReference` 的锚定），这不是文档错误；Word/Pages/WPS 正常。用 `qlmanage -t` 出缩略图做视觉核验时需放宽沙盒，否则报 `sandbox initialization failed: Operation not permitted`。
+- macOS Quick Look 会把页脚内容排到正文末尾（它不认 `footerReference` 的锚定），这不是文档错误；Word/Pages/WPS 正常。
+- 沙盒里做视觉核验**不要用 `qlmanage`**（见 4.11），改用 `toolkit/docpreview.py`。
 
 ### 4.10 离线刷题页的验收清单
 - 单文件：`grep -c 'src=\|@import'` 为 0；数据用 `window.__DATA__` 注入，不 fetch。
@@ -125,3 +126,10 @@
 - 状态结构：`{v:1, answered:{id:{k,ok,t}}, wrong:{id:{n,last}}}`，加载时做版本兜底。
 - 必测项：错选标红 + 正确项标绿、正确率与错题数即时更新、错题本按错次排序、重做累加错次、刷新保留、重置需二次确认、390px 视口 `scrollWidth === innerWidth`、表格与上下标渲染正常。
 - 手机宽度下可以隐藏次要统计（如「错题」计数），但判分反馈不能省。
+
+### 4.11 沙盒内预览：`qlmanage` 必失败，改用 docx→HTML→PDF→PNG
+- **根因**：`qlmanage` 启动时要再 `sandbox_init` 套一层自己的沙盒，在外层 seatbelt 里必然被拒，报 `sandbox initialization failed: Operation not permitted`（退出码还是 0，容易误判成功）。这不是参数问题，加 `-s`/`-p`/换输出目录都无效；只能放宽沙盒（每台机器每次授权），不适合当常规流程。
+- **替代链路**（全部在沙盒内可跑）：`textutil -convert html` → Chrome `--headless=new --no-sandbox --print-to-pdf` → PDFKit 光栅化成 PNG。
+- 脚本：`python3 toolkit/docpreview.py 文件.docx --pages 1,9 --scale 2.2`（`--all` 全页、`--text` 附带纯文本）。支持 `.docx/.doc/.rtf/.html/.pdf`；缺 `bin/pdfraster` 时自动 `swiftc -module-cache-path /tmp/swift-cache` 编译。
+- 细节：`textutil` 导出的 HTML 没有 `@page`，需注入 `@page{size:A4;margin:2.33cm}` 才能对上 Word 的 1320 twips 页边距；章标题段落（`<p><b>第X章`）注入 `page-break-before:always` 才能还原分页；`swiftc` 默认把模块缓存写到 `/var/folders`（沙盒只读），必须显式指定 `-module-cache-path`。
+- **保真度**：字体名会退化成系统字体、页脚页码不出现、分页与 Word 细节有 ±1 页差；用于看结构/表格/上下标/断行足够，**精确分页仍需 Word/Pages**。`

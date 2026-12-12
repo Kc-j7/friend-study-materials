@@ -82,6 +82,7 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 - **公式还原**：域结构 `\x13 EMBED \x14 … \x15` 的对象 ID 挂在 `\x14` 的 CHPX（`sprmCPicLocation`）上，据此对上 `ObjectPool/_<id>/Equation Native`，再按 MTEF v3 记录树渲染成 token。
 - **公式落地**：线性排版 + 真上下标（`w:vertAlign` / `<sup>`），可搜索、可编辑，不依赖 MathJax 或 OMML。
 - **刷题页**：单 HTML 内联 CSS/JS，数据以 `window.__DATA__` 注入，`localStorage` 键按题册固定，重建不改键、不清进度。
+- **版式自检**：`toolkit/docpreview.py` 走 `docx → HTML → Chrome → PDF → PNG`，绕开受限沙盒里必然失败的 `qlmanage`，无需额外授权就能抽检首页/公式页/表格页。
 
 ## 已知限制
 

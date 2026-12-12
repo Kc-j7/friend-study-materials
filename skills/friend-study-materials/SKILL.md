@@ -99,6 +99,7 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 2. **Word 兼容性**：`.docx` 内全部 XML 可被 `ElementTree` 无错解析，且 `textutil -convert txt` 退出码为 0；用文本层核对题数/答案数。
 3. **HTML 渲染纯净度**：无外链（`grep -o 'https\?://' | wc -l` 为 0）、内联 JS 通过 `node --check`、`STORAGE_KEY` 与旧题册不同。
 4. **真实浏览器点测**：错选标红+正确项标绿、进度/正确率/错题数即时更新、刷新后进度保留、重置归零、手机视口无横向滚动。
+5. **版式抽检**：`python3 toolkit/docpreview.py "成品.docx" --pages 1,9 --all`（沙盒内不要用 `qlmanage`，它必然报 `sandbox initialization failed`；原因与替代链路见 cookbook 4.11），看首页/公式页/表格页是否断行、错位。
 
 ---
 

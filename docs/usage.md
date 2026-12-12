@@ -131,6 +131,16 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 **Q：网页能导出错题吗？**
 当前版本的错题记在本机浏览器里。需要导出成 Excel/Word 可以另外让 AI 加，或直接把 `localStorage` 的内容发它。
 
+**Q：AI 说「Quick Look 不可用 / sandbox initialization failed」怎么办？**
+
+这通常是 AI 在受限沙盒里跑 `qlmanage`（macOS 缩略图工具）失败了。它要再套一层系统沙盒，被外层拦住，**不是你的文件有问题**。让 AI 改用仓库自带的替代链路即可：
+
+```bash
+python3 toolkit/docpreview.py "题库.docx" --pages 1,9 --all
+```
+
+它把 docx 转成 HTML、用 Chrome 打成 A4 PDF、再逐页出 PNG，全程不需要额外授权。缺点只是字体和分页跟 Word 有细微差别。
+
 **Q：扫描件/截图也能做吗？**
 能，但更慢：要 OCR + 用颜色识别「蓝底白勾」这类答案标记，最后需要你人工抽查几页。纯文字层的 PDF 和 Word 最快。
 
