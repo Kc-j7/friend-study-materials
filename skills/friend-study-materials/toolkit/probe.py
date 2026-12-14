@@ -129,7 +129,7 @@ def probe_doc(path):
     wd = ole.get("WordDocument") or b""
     info = {"type": "doc", "size": len(data), "ole_entries": len(ole.entries),
             "equation_native": len(eq), "has_worddocument": bool(wd),
-            "objectpool_storages": sum(1 for n in names if n == "ObjectPool")}
+            "objectpool_storages": sum(1 for e in ole.entries if e["type"] == 1 and e["name"].startswith("_"))}
     if len(wd) >= 0x50:
         info["nFib"] = struct.unpack_from("<H", wd, 2)[0]
         info["ccpText"] = struct.unpack_from("<I", wd, 0x4C)[0]

@@ -28,7 +28,7 @@
 
 1. **防崩溃与沙盒最小权限**：
    - 先在沙盒内编写 `.swift` 并用 `swiftc -O -module-cache-path /tmp/swift-cache <src>.swift -o /tmp/<bin>` 编译。
-   - 因 macOS 沙盒拦截 Vision `CVPixelBuffer` (`IOSurface`, 错误码 `-6662`)，**仅运行编译后的单条离线 OCR 二进制时使用 `BypassSandbox: true`**，不联网，300+ 页约 1 分钟跑完。
+   - Vision 处理 `CVPixelBuffer` 时在部分沙盒环境会被 macOS 拦（`IOSurface`，错误码 `-6662`）。实测 **DSH 的 workspace-write 沙盒内可直接运行、不需要放宽**；只有真的遇到 `-6662` 才放宽运行这一条本地 OCR 二进制（不联网），且只放宽这一步，不要给整条流水线长期放权。300+ 页约 1 分钟跑完。
 2. **渲染与坐标提取**：
    - `PDFKit` 逐页渲染至 `NSBitmapImageRep`（建议 `1190x1684`，4 线程并发 `DispatchSemaphore(value: 4)`）。
    - `VNRecognizeTextRequest` 设置 `recognitionLevel = .accurate`、`recognitionLanguages = ["zh-Hans", "en-US"]`、`usesLanguageCorrection = true`。
@@ -42,7 +42,7 @@
 4. **噪声清洗与视觉抽检**：
    - 自动跳过成绩详情页（含“得分率+答题用时”）和交卷成功页；单独解析“错题练习”页用于反校学生误选的蓝勾答案。
    - 切勿把合法数字选项（如 `"0"`、`"20"`）放进全局黑名单，应结合 `(x, top)` 过滤状态栏、时钟、悬浮球与斜向姓名学号水印。
-   - 仅将缺选项/缺答案/公式 OCR 失真的少量异常页裁剪中间题干选项区域拼成 1～2 张拼图 PNG（< 1 MB），用 `read_file` 一次性核对修正。
+   - 仅将缺选项/缺答案/公式 OCR 失真的少量异常页裁剪中间题干选项区域拼成 1～2 张拼图 PNG（< 1 MB），用视觉读图一次性核对修正。
 
 ---
 
@@ -132,4 +132,4 @@
 - **替代链路**（全部在沙盒内可跑）：`textutil -convert html` → Chrome `--headless=new --no-sandbox --print-to-pdf` → PDFKit 光栅化成 PNG。
 - 脚本：`python3 toolkit/docpreview.py 文件.docx --pages 1,9 --scale 2.2`（`--all` 全页、`--text` 附带纯文本）。支持 `.docx/.doc/.rtf/.html/.pdf`；缺 `bin/pdfraster` 时自动 `swiftc -module-cache-path /tmp/swift-cache` 编译。
 - 细节：`textutil` 导出的 HTML 没有 `@page`，需注入 `@page{size:A4;margin:2.33cm}` 才能对上 Word 的 1320 twips 页边距；章标题段落（`<p><b>第X章`）注入 `page-break-before:always` 才能还原分页；`swiftc` 默认把模块缓存写到 `/var/folders`（沙盒只读），必须显式指定 `-module-cache-path`。
-- **保真度**：字体名会退化成系统字体、页脚页码不出现、分页与 Word 细节有 ±1 页差；用于看结构/表格/上下标/断行足够，**精确分页仍需 Word/Pages**。`
+- **保真度**：字体名会退化成系统字体、页脚页码不出现、分页与 Word 细节有 ±1 页差；用于看结构/表格/上下标/断行足够，**精确分页仍需 Word/Pages**。

@@ -18,8 +18,10 @@ skills/friend-study-materials/
     │   ├── mtef3.py   # MTEF v3 记录解析
     │   ├── render.py  # 记录树 → token 列表
     │   └── eqextract.py  # 把域与 ObjectPool 对象对应起来
-    ├── pdfprobe.swift # PDF 页数/文字层（自动编译到 bin/）
-    └── ocrpage.swift  # 渲染 + Vision OCR + 左侧颜色统计
+    ├── pdfprobe.swift   # PDF 页数/文字层（自动编译到 bin/）
+    ├── ocrpage.swift    # 渲染 + Vision OCR + 左侧颜色统计
+    ├── pdfraster.swift  # PDF 页 → PNG（PDFKit）
+    └── docpreview.py    # docx/html/pdf → PNG 版式预览（替代 qlmanage）
 ```
 
 ## 1. 探测
@@ -74,3 +76,13 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 - `pipeline/` 里的切题、答案表解析是按**中文题库常见排版**写的参考实现，不是万能解析器；换材料先小样本跑通再批量。
 - `make_docx.py` / `make_html.py` 只依赖 `questions.json`（结构见 `docs/schema.md`），可以脱离本流水线单独使用——你自己用 LLM 抽出的题库，只要按 schema 组装 JSON，就能直接出两份成品。
 - 公式是**线性排版**（`a/b`、`√(x)`、`x̄`、`t′`），不是 Word 公式对象；要 OMML 需另写转换器。
+
+## 6. 版式预览（不依赖 Quick Look）
+
+```bash
+python3 toolkit/docpreview.py "题库.docx" --pages 1,9       # 指定页
+python3 toolkit/docpreview.py "题库.docx" --all            # 全部页
+python3 toolkit/docpreview.py "题库.docx" --text           # 顺带打印纯文本
+```
+
+走 `textutil → Chrome headless → PDF → PDFKit PNG`，在 DSH 的 workspace-write 沙盒内**不需要授权**；`qlmanage` 在受限沙盒里必报 `sandbox initialization failed`，别用。缺 `bin/pdfraster` 时自动编译（技能目录只读则回退临时目录）；依赖本机有 Chrome 或 Edge。字体与分页与 Word 有细微差别，精确分页仍需 Word/Pages。

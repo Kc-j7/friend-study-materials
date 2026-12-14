@@ -16,19 +16,20 @@ description: >-
 本技能自带两条可直接运行的管线，位于本目录：
 
 ```bash
-cd skills/friend-study-materials
+# S 指向本技能目录：DSH 一般是 ~/.agents/skills/friend-study-materials
+S=~/.agents/skills/friend-study-materials
 
 # 1) 先探测：页数/字符/公式对象/章节结构，不做任何修改
-python3 toolkit/probe.py "题目.doc"
+python3 "$S/toolkit/probe.py" "题目.doc"
 
 # 2) 旧版 .doc 题库（题号「1．」+「(A)」选项 + 章末答案表）→ 统一 JSON
-python3 pipeline/segment.py "题目.doc" seg.json
-python3 pipeline/parse.py   seg.json q.json
-python3 pipeline/questions.py seg.json q.json questions.json
+python3 "$S/pipeline/segment.py" "题目.doc" seg.json
+python3 "$S/pipeline/parse.py"   seg.json q.json
+python3 "$S/pipeline/questions.py" seg.json q.json questions.json
 
 # 3) 从同一份 JSON 出两件成品
-python3 pipeline/make_docx.py questions.json "题库.docx"
-python3 pipeline/make_html.py questions.json "刷题.html"
+python3 "$S/pipeline/make_docx.py" questions.json "题库.docx"
+python3 "$S/pipeline/make_html.py" questions.json "刷题.html"
 ```
 
 - `pipeline/segment.py` 与 `parse.py` 里的 `QNUM`/`OPT` 正则、答案表解析是按**中文题库常见排版**写的：换一份材料若题号形式、选项符号、答案位置不同，先改这两处规则，别硬凑数据。
@@ -43,8 +44,9 @@ python3 pipeline/make_html.py questions.json "刷题.html"
    - **小文件 / 结构简单的单文件**：不必事前询问或停下来汇报，直接按下方标准流程高效完成整理与交付。
    - **大体积材料或多文件合并（如大页数扫描/截图 PDF、多源跨格式整合，或存在明显偏好歧义时）**：先用本地脚本**无损探测文件结构**（页数、字符数、是否含文字层、是否存在公式对象/图片、题型分布），向用户简要说明思路与实现方法并确认 1～2 个关键偏好（如合并还是独立、答案取值方式），再正式批量生成。
    - 若用户明确要切换模型省额度，先将完整探测结果、精确文件路径、红线警告与分步清单落盘为交接文档，供下一模型零试错接手。
-2. **大 PDF 严禁直接 `read_file`（防上下文崩溃与额度爆炸）**
-   - **教训**：曾因直接对 58.1 MB（310 页截图）的 PDF 调用 `read_file`，导致单条消息撑爆自动摘要预算（报错 `no messages fit within the context token budget`）。
+   - **每次接到材料任务，回复的最后一句话都要主动问一句：「需要我先讲讲这次的处理思路和实践方法吗？」**——用户要听就展开讲并等确认，不要就直接进入执行；不要等用户先开口问。
+2. **大 PDF 严禁直接读进上下文（防上下文崩溃与额度爆炸）**
+   - **教训**：曾因把 58.1 MB（310 页截图）的 PDF 整份读进上下文，导致单条消息撑爆自动摘要预算（报错 `no messages fit within the context token budget`）。
    - **规避**：任何超过 5 页或超过 2 MB 的 PDF，一律先用本地脚本（macOS 原生 `/usr/bin/swift` + `PDFKit`）检查页数与文字层；绝不直接把整份大 PDF 塞入大模型上下文。
 3. **旧版 `.doc` 严禁仅靠 `textutil` 提取（防公式全丢失）**
    - **教训**：Word 97-2003 `.doc` 内嵌的 `EMBED Equation.3` 公式对象会被 `textutil` 完全丢弃变为空白；而底层 OLE2 `ObjectPool/_<id>/Equation Native` 完整保存了 MTEF v3 公式语法树。
@@ -71,11 +73,12 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 
 ### 步骤 2：双源/多源结构化提取与校验
 - 按用户需求过滤目标题型（例如仅提取选择题，跳过计算应用大题、成绩统计页、交卷成功页）。
+- **材料很大时（多文件、数百页、上万题）可以分片并行抽取**：每片产出同一 schema 的 JSON（每题带唯一 `id` 与 `source`），主流程统一合并、判重、质检；先跑通一片再批量，不要把整份大文件塞进单个上下文。
 - 统一输出为标准结构化 JSON，每题保留双轨文本：
   - `stem` / `options`：节点数组，文本节点与公式 token 节点混排（可直接渲染 docx/html，见 `docs/schema.md`）
   - `stem_plain` / `options_plain`：纯文本，供搜索、判重、审阅
   - `qtype`（`single` / `multiple`）、`answer`、`note`（校注/勘误说明）、`source`（原始出处）
-- 对所有异常页（缺选项、缺答案、公式 OCR 失真、多选异常）生成紧凑裁剪拼图用 `read_file` 一次性核对修正。
+- 对所有异常页（缺选项、缺答案、公式 OCR 失真、多选异常）生成紧凑裁剪拼图后**用视觉读图一次性核对修正**（不要只靠 OCR 文本）。
 
 ### 步骤 3：清洗、跨选项乱序精确去重与专题分类
 - 归一化题干与**选项集合（忽略线上平台随机打乱的 A/B/C/D 顺序）**进行精确去重；同题优先保留无损 Word 公式版，并合并记录全部出处。
@@ -99,7 +102,7 @@ python3 pipeline/make_html.py questions.json "刷题.html"
 2. **Word 兼容性**：`.docx` 内全部 XML 可被 `ElementTree` 无错解析，且 `textutil -convert txt` 退出码为 0；用文本层核对题数/答案数。
 3. **HTML 渲染纯净度**：无外链（`grep -o 'https\?://' | wc -l` 为 0）、内联 JS 通过 `node --check`、`STORAGE_KEY` 与旧题册不同。
 4. **真实浏览器点测**：错选标红+正确项标绿、进度/正确率/错题数即时更新、刷新后进度保留、重置归零、手机视口无横向滚动。
-5. **版式抽检**：`python3 toolkit/docpreview.py "成品.docx" --pages 1,9 --all`（沙盒内不要用 `qlmanage`，它必然报 `sandbox initialization failed`；原因与替代链路见 cookbook 4.11），看首页/公式页/表格页是否断行、错位。
+5. **版式抽检**：`python3 "$S/toolkit/docpreview.py" "成品.docx" --pages 1,9,17`（沙盒内不要用 `qlmanage`，它必然报 `sandbox initialization failed`；原因与替代链路见 cookbook 4.11），看首页/公式页/表格页是否断行、错位。
 
 ---
 
